@@ -229,6 +229,7 @@ class ProductModel {
   // Rich metadata fields
   final String? shortDescription;
   final String? fullDescription;
+  String get description => shortDescription ?? fullDescription ?? seoDescription ?? '';
   final String? brand;
   final String? category;
   final String? subCategory;

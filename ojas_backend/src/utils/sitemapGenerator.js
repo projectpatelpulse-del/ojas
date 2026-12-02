@@ -138,6 +138,26 @@ async function generateSitemapXml(customDomain) {
         urls.push(catEntry);
     }
 
+    // Add Blog URLs to Sitemap
+    try {
+        const Blog = require("../model/Blog");
+        const blogs = await Blog.find({})
+            .select("_id updatedAt createdAt")
+            .lean();
+
+        for (const blog of blogs) {
+            const lastmod = formatDate(blog.updatedAt || blog.createdAt);
+            urls.push({
+                loc: `${domain}/blog/${blog._id}`,
+                lastmod,
+                changefreq: "weekly",
+                priority: "0.8",
+            });
+        }
+    } catch (blogErr) {
+        console.error("Error fetching blogs for sitemap:", blogErr.message);
+    }
+
     let xml = '<?xml version="1.0" encoding="UTF-8"?>\n';
     xml += '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n';
 

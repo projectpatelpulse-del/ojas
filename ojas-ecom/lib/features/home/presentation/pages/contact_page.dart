@@ -11,6 +11,7 @@ import 'package:ojas_user/core/services/session_service.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:ojas_user/core/routes/app_router.dart';
+import '../../../../core/services/seo_helper.dart';
 
 class ContactPage extends StatefulWidget {
   const ContactPage({super.key});
@@ -48,6 +49,10 @@ class _ContactPageState extends State<ContactPage> {
   @override
   void initState() {
     super.initState();
+    SeoHelper.setCanonical('/contact');
+    SeoHelper.setRobotsDirective(noIndex: false);
+    SeoHelper.setSemanticH1('Contact Us - OJAS INDIA Customer Support');
+
     final user = SessionService.instance.currentUser;
     if (user != null) {
       _nameController.text = user.name;
@@ -89,6 +94,7 @@ class _ContactPageState extends State<ContactPage> {
     setState(() => _isLoading = false);
 
     if (result['success']) {
+      SeoHelper.trackLead(leadType: 'support_ticket', formName: 'Contact Support Form');
       _subjectController.clear();
       _messageController.clear();
       ScaffoldMessenger.of(context).showSnackBar(

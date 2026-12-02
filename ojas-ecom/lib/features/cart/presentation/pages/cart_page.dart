@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:ojas_user/core/constants/app_colors.dart';
+import 'package:ojas_user/core/routes/app_router.dart';
 import 'package:ojas_user/core/widgets/ojas_layout.dart';
 import 'package:ojas_user/features/cart/application/cart_controller.dart';
 import 'package:ojas_user/features/cart/presentation/pages/checkout_page.dart';
@@ -181,7 +182,37 @@ class _CartPageState extends State<CartPage> {
                                   final p = item['product'];
                                   if (p == null) continue;
                                   final qty = item['quantity'] ?? 1;
-                                  final moq = p['moq'] ?? 1;
+                                  final varObj = item['variation'];
+
+                                  // Check if item is out of stock
+                                  int availableStock = (p['stock'] is num) ? (p['stock'] as num).toInt() : 0;
+                                  if (varObj != null && varObj['stock'] != null && varObj['stock'] is num) {
+                                    availableStock = (varObj['stock'] as num).toInt();
+                                  }
+                                  if (availableStock <= 0) {
+                                    if (context.mounted) {
+                                      final varTitle = (varObj != null && varObj['title'] != null && varObj['title'].toString().trim().isNotEmpty)
+                                          ? ' (${varObj['title']})'
+                                          : '';
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            '${p['name']}$varTitle is out of stock. Please remove it from your cart before proceeding to checkout.',
+                                          ),
+                                          backgroundColor: AppColors.errorRed,
+                                          behavior: SnackBarBehavior.floating,
+                                        ),
+                                      );
+                                    }
+                                    return;
+                                  }
+
+                                  int moq = p['moq'] ?? 1;
+                                  if (varObj != null &&
+                                      varObj['moq'] != null &&
+                                      (varObj['moq'] as num).toInt() > 0) {
+                                    moq = (varObj['moq'] as num).toInt();
+                                  }
                                   if (qty < moq) {
                                     if (context.mounted) {
                                       ScaffoldMessenger.of(context).showSnackBar(
@@ -190,6 +221,7 @@ class _CartPageState extends State<CartPage> {
                                             '${p['name']} requires a minimum order quantity of $moq',
                                           ),
                                           backgroundColor: AppColors.errorRed,
+                                          behavior: SnackBarBehavior.floating,
                                         ),
                                       );
                                     }
@@ -669,7 +701,7 @@ class _CartPageState extends State<CartPage> {
         ),
         const SizedBox(height: 32),
         ElevatedButton(
-          onPressed: () => Navigator.pushReplacementNamed(context, '/'),
+          onPressed: () => AppRouter.go(context, '/shop'),
           style: ElevatedButton.styleFrom(
             backgroundColor: AppColors.primaryPink,
             foregroundColor: AppColors.white,

@@ -11,6 +11,7 @@ import 'package:ojas_user/features/home/presentation/pages/about_us_page.dart';
 import 'package:ojas_user/features/home/presentation/pages/become_reseller_page.dart';
 import 'package:ojas_user/features/home/presentation/pages/become_vendor_page.dart';
 import 'package:ojas_user/features/home/presentation/pages/blog_page.dart';
+import 'package:ojas_user/features/home/presentation/pages/blog_detail_page.dart';
 import 'package:ojas_user/features/home/presentation/pages/contact_page.dart';
 import 'package:ojas_user/features/home/presentation/pages/deals_page.dart';
 import 'package:ojas_user/features/home/presentation/pages/features_page.dart';
@@ -228,6 +229,17 @@ class AppRouter {
       GoRoute(
         path: '/blog',
         builder: (context, state) => const BlogPage(),
+      ),
+      GoRoute(
+        path: '/blog/:id',
+        builder: (context, state) {
+          final blogId = state.pathParameters['id'] ?? '';
+          final initialData = state.extra as Map<String, dynamic>?;
+          return BlogDetailPage(
+            blogId: blogId,
+            initialData: initialData,
+          );
+        },
       ),
 
       // 10. Orders

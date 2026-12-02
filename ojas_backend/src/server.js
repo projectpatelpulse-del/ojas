@@ -79,6 +79,19 @@ app.get("/sitemap.xml", async (req, res) => {
   }
 });
 
+// Dynamic SEO HTML route for Blog Detail
+app.get("/blog/:id", async (req, res) => {
+  try {
+    const { renderBlogHtml } = require("./utils/blogHtmlRenderer");
+    const html = await renderBlogHtml(req.params.id);
+    res.setHeader("Content-Type", "text/html; charset=utf-8");
+    return res.status(200).send(html);
+  } catch (err) {
+    console.error("Error serving blog HTML:", err.message);
+    return res.status(500).send("Error loading blog");
+  }
+});
+
 // Main Routes
 app.use("/api/user", userRoute);
 app.use("/api/admin", adminRoute);

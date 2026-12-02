@@ -10,12 +10,18 @@ import 'package:ojas_user/core/models/app_settings.dart';
 import 'package:ojas_user/core/widgets/formatted_text.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:ojas_user/core/routes/app_router.dart';
+import 'package:ojas_user/core/widgets/google_maps_embed_widget.dart';
+import 'package:ojas_user/core/services/seo_helper.dart';
 
 class AboutUsPage extends StatelessWidget {
   const AboutUsPage({super.key});
 
   @override
   Widget build(BuildContext context) {
+    SeoHelper.setCanonical('/about-us');
+    SeoHelper.setRobotsDirective(noIndex: false);
+    SeoHelper.setSemanticH1('About OJAS INDIA - Our Story & Spiritual Heritage');
+
     final bool isMobile = Responsive.isMobile(context);
     final settings = context.watch<SettingsController>().settings;
     final String customContent = settings.aboutUsContent;
@@ -64,6 +70,13 @@ class AboutUsPage extends StatelessWidget {
 
               // 3. Contact information
               _buildContactInfo(isMobile, settings),
+              const SizedBox(height: 32),
+
+              // Official Google Business Profile Map
+              GoogleMapsEmbedWidget(
+                height: isMobile ? 300 : 400,
+                showHeader: true,
+              ),
               const SizedBox(height: 48),
 
               // 4. Back to Shop button

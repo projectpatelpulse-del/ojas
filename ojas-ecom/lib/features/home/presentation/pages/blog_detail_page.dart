@@ -8,6 +8,10 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:ojas_user/core/services/api_service.dart';
 import 'package:ojas_user/core/services/socket_service.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
+// ignore: avoid_web_libraries_in_flutter
+import 'dart:html' as html;
+import '../../../../core/services/seo_helper.dart';
 
 class BlogDetailPage extends StatefulWidget {
   final String blogId;
@@ -33,8 +37,108 @@ class _BlogDetailPageState extends State<BlogDetailPage> {
   void initState() {
     super.initState();
     _blog = widget.initialData;
+    if (_blog != null) {
+      _updatePageMetadata();
+    }
     _fetchBlogDetails();
     _setupSocketListener();
+  }
+
+  void _updatePageMetadata() {
+    if (_blog == null) return;
+    if (!kIsWeb) return;
+    try {
+      final String title = (_blog!['metaTitle'] != null && _blog!['metaTitle'].toString().trim().isNotEmpty)
+          ? _blog!['metaTitle'].toString().trim()
+          : '${_blog!['title'] ?? 'Blog'} | OJAS INDIA';
+
+      String fallbackDesc = (_blog!['subtitle'] != null && _blog!['subtitle'].toString().trim().isNotEmpty)
+          ? _blog!['subtitle'].toString().trim()
+          : '';
+      if (fallbackDesc.isEmpty && _blog!['content'] != null) {
+        fallbackDesc = _blog!['content'].toString().replaceAll(RegExp(r'<[^>]*>'), '').trim();
+        if (fallbackDesc.length > 160) {
+          fallbackDesc = '${fallbackDesc.substring(0, 157)}...';
+        }
+      }
+      final String description = (_blog!['metaDescription'] != null && _blog!['metaDescription'].toString().trim().isNotEmpty)
+          ? _blog!['metaDescription'].toString().trim()
+          : (fallbackDesc.isNotEmpty ? fallbackDesc : 'Discover inspiring articles, guides, and spiritual insights on OJAS INDIA.');
+
+      final String keywords = (_blog!['metaKeywords'] != null && _blog!['metaKeywords'].toString().trim().isNotEmpty)
+          ? _blog!['metaKeywords'].toString().trim()
+          : '${_blog!['category'] ?? 'General'}, OJAS INDIA, Indian Handicrafts, Spiritual, Pooja Articles';
+
+      html.document.title = title;
+
+      html.Element? metaDesc = html.document.querySelector('meta[name="description"]');
+      if (metaDesc != null) {
+        metaDesc.setAttribute('content', description);
+      } else {
+        final el = html.MetaElement()
+          ..name = 'description'
+          ..content = description;
+        html.document.head?.append(el);
+      }
+
+      html.Element? metaKeywords = html.document.querySelector('meta[name="keywords"]');
+      if (metaKeywords != null) {
+        metaKeywords.setAttribute('content', keywords);
+      } else {
+        final el = html.MetaElement()
+          ..name = 'keywords'
+          ..content = keywords;
+        html.document.head?.append(el);
+      }
+
+      // Technical SEO: Dynamic Canonical, Robots, Semantic H1 & Structured Data
+      SeoHelper.setCanonical('/blog/${widget.blogId}');
+      SeoHelper.setRobotsDirective(noIndex: false);
+      SeoHelper.setSemanticH1(_blog!['title']?.toString() ?? title);
+
+      final blogPostingSchema = {
+        "@context": "https://schema.org",
+        "@type": "BlogPosting",
+        "headline": title,
+        "description": description,
+        "keywords": keywords,
+        "image": _blog!['image'] ?? '${SeoHelper.domain}/icons/Icon-512.png',
+        "author": {
+          "@type": "Person",
+          "name": _blog!['authorName'] ?? 'OJAS INDIA'
+        },
+        "publisher": {
+          "@type": "Organization",
+          "name": "OJAS INDIA",
+          "logo": {
+            "@type": "ImageObject",
+            "url": "${SeoHelper.domain}/icons/Icon-512.png"
+          }
+        },
+        "datePublished": _blog!['createdAt'],
+        "dateModified": _blog!['updatedAt'] ?? _blog!['createdAt'],
+        "mainEntityOfPage": {
+          "@type": "WebPage",
+          "@id": "${SeoHelper.domain}/blog/${widget.blogId}"
+        }
+      };
+
+      final breadcrumbs = [
+        {"name": "Home", "url": "/"},
+        {"name": "Blog", "url": "/blog"},
+        {"name": _blog!['title']?.toString() ?? 'Blog Post', "url": "/blog/${widget.blogId}"},
+      ];
+
+      SeoHelper.setJsonLd({
+        "@context": "https://schema.org",
+        "@graph": [
+          blogPostingSchema,
+          SeoHelper.buildBreadcrumbs(breadcrumbs),
+        ]
+      });
+    } catch (e) {
+      debugPrint('Error updating blog page metadata: $e');
+    }
   }
 
   void _setupSocketListener() {
@@ -42,6 +146,7 @@ class _BlogDetailPageState extends State<BlogDetailPage> {
       if (data != null && data['data'] != null && data['data']['_id'] == widget.blogId) {
         setState(() {
           _blog = data['data'];
+          _updatePageMetadata();
         });
       }
     };
@@ -50,6 +155,7 @@ class _BlogDetailPageState extends State<BlogDetailPage> {
 
   @override
   void dispose() {
+    SeoHelper.clearDynamicJsonLd();
     SocketService.instance.off('blog', _blogUpdateListener);
     super.dispose();
   }
@@ -63,6 +169,7 @@ class _BlogDetailPageState extends State<BlogDetailPage> {
         if (data['success']) {
           setState(() {
             _blog = data['data'];
+            _updatePageMetadata();
           });
         }
       }

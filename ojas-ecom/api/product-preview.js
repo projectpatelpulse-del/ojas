@@ -1,9 +1,15 @@
 const https = require('https');
+const http = require('http');
+const fs = require('fs');
+const path = require('path');
 
-// Helper to perform HTTP GET request
+const DOMAIN = process.env.FRONTEND_URL || 'https://ojasindia.com';
+const API_BASE = process.env.API_BASE_URL || 'https://api.ojasindia.com/api';
+
 function fetchUrl(url) {
   return new Promise((resolve, reject) => {
-    https.get(url, (res) => {
+    const client = url.startsWith('https') ? https : http;
+    client.get(url, { timeout: 8000 }, (res) => {
       let data = '';
       res.on('data', (chunk) => {
         data += chunk;
@@ -20,32 +26,88 @@ function fetchUrl(url) {
   });
 }
 
-module.exports = async (req, res) => {
-  // Parse query parameters
-  const { id, ref } = req.query;
+function escapeHtml(unsafe) {
+  if (!unsafe) return '';
+  return String(unsafe).replace(/[<>&'"]/g, (c) => {
+    switch (c) {
+      case '<': return '&lt;';
+      case '>': return '&gt;';
+      case '&': return '&amp;';
+      case "'": return '&apos;';
+      case '"': return '&quot;';
+      default: return c;
+    }
+  });
+}
 
-  // Set default response headers
-  res.setHeader('Content-Type', 'text/html');
+function slugify(text) {
+  if (!text) return '';
+  let str = String(text).trim().toLowerCase();
+  if (!str) return '';
+  str = str.replace(/&/g, 'and');
+  str = str.replace(/[^a-z0-9]+/g, '-');
+  str = str.replace(/-+/g, '-').replace(/^-+|-+$/g, '');
+  return str;
+}
+
+module.exports = async (req, res) => {
+  const { id, ref, slug } = req.query;
+
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
 
   let baseHtml = '';
-  try {
-    // 1. Fetch the original index.html from the production website to get the latest scripts/assets
-    const htmlRes = await fetchUrl('https://mycollectionsforyou.com/index.html');
-    baseHtml = htmlRes.body;
-  } catch (e) {
-    console.error('Error fetching base index.html:', e);
-    // Fallback basic HTML template if production HTML is unreachable
-    baseHtml = `<!DOCTYPE html><html><head><title>My Collections For You</title><meta name="description" content="My Collections For You Marketplace"></head><body><div id="loading">Loading...</div></body></html>`;
+
+  // 1. Try reading base index.html from local build or web directory
+  const candidatePaths = [
+    path.resolve(__dirname, '../build/web/index.html'),
+    path.resolve(__dirname, '../web/index.html')
+  ];
+
+  for (const p of candidatePaths) {
+    if (fs.existsSync(p)) {
+      try {
+        baseHtml = fs.readFileSync(p, 'utf8');
+        break;
+      } catch (_) {}
+    }
   }
 
-  // If there's no product ID, just return the base HTML
-  if (!id) {
+  // Fallback to fetching live index.html if local file not found
+  if (!baseHtml) {
+    try {
+      const htmlRes = await fetchUrl(`${DOMAIN}/index.html`);
+      if (htmlRes.statusCode === 200) {
+        baseHtml = htmlRes.body;
+      }
+    } catch (e) {
+      console.error('Error fetching base index.html for product preview:', e.message);
+    }
+  }
+
+  if (!baseHtml) {
+    baseHtml = `<!DOCTYPE html><html><head><title>OJAS INDIA</title><meta name="description" content="OJAS INDIA"></head><body><div id="loading">Loading...</div></body></html>`;
+  }
+
+  // Determine lookup identifier (id or last segment of slug)
+  let lookupId = id;
+  let fullSlugPath = '';
+  if (slug) {
+    if (Array.isArray(slug)) {
+      fullSlugPath = slug.join('/');
+      lookupId = lookupId || slug[slug.length - 1];
+    } else {
+      fullSlugPath = String(slug);
+      const parts = fullSlugPath.split('/').filter(Boolean);
+      lookupId = lookupId || parts[parts.length - 1];
+    }
+  }
+
+  if (!lookupId) {
     return res.status(200).send(baseHtml);
   }
 
   try {
-    // 2. Fetch product details from the backend (including optional reseller ref code for markup prices)
-    const backendUrl = `https://api.ojasindia.com/api/home/products/${id}` + (ref ? `?ref=${ref}` : '');
+    const backendUrl = `${API_BASE}/home/products/${encodeURIComponent(lookupId)}` + (ref ? `?ref=${encodeURIComponent(ref)}` : '');
     const apiRes = await fetchUrl(backendUrl);
 
     if (apiRes.statusCode === 200) {
@@ -55,30 +117,48 @@ module.exports = async (req, res) => {
       if (product) {
         const title = product.name || 'Product';
         const price = product.sellingPrice || product.price || 0;
-        const description = product.shortDescription || product.description || 'Check out this amazing product on My Collections For You.';
-        const imageUrl = product.imageUrl || product.image || 'https://cdn-icons-png.flaticon.com/512/7590/7590132.png';
-        const productUrl =
-        // `http://localhost:65457/product/${id}` + (ref ? `?ref=${ref}` : '');
+        const description = product.shortDescription || product.description || 'Discover exquisite handcrafted items and pooja essentials on OJAS INDIA.';
+        const imageUrl = product.imageUrl || product.image || `${DOMAIN}/icons/Icon-512.png`;
 
-        `https://mycollectionsforyou.com/product/${id}` + (ref ? `?ref=${ref}` : '');
+        // Compute clean canonical URL (without ref or tracking query parameters)
+        let productCanonicalPath = '/product/';
+        if (fullSlugPath) {
+          productCanonicalPath += fullSlugPath;
+        } else {
+          const catName = typeof product.category === 'object' ? product.category?.name : product.category;
+          const subName = typeof product.subCategory === 'object' ? product.subCategory?.name : product.subCategory;
+          const catSlug = slugify(catName);
+          const subCatSlug = slugify(subName);
+          const prodSlug = slugify(product.slug || product.name || lookupId);
 
-        // Format a user-friendly preview description containing the price
+          if (catSlug) {
+            productCanonicalPath += `${catSlug}/`;
+            if (subCatSlug) {
+              productCanonicalPath += `${subCatSlug}/`;
+            }
+          }
+          productCanonicalPath += prodSlug;
+        }
+        const canonicalUrl = `${DOMAIN}${productCanonicalPath.startsWith('/') ? productCanonicalPath : '/' + productCanonicalPath}`;
+
         const formattedDescription = `Price: ₹${Math.ceil(price)} | ${description.substring(0, 150)}${description.length > 150 ? '...' : ''}`;
 
-        // 3. Inject Open Graph and Twitter card meta tags
         const ogMetaTags = `
-  <title>${title} - My Collections For You</title>
-  <meta name="description" content="${formattedDescription}">
-  <meta property="og:title" content="${title} | My Collections For You" />
-  <meta property="og:description" content="${formattedDescription}" />
-  <meta property="og:image" content="${imageUrl}" />
-  <meta property="og:url" content="${productUrl}" />
+  <title>${escapeHtml(title)} | OJAS INDIA</title>
+  <meta name="description" content="${escapeHtml(formattedDescription)}">
+  <link rel="canonical" href="${escapeHtml(canonicalUrl)}" />
   <meta property="og:type" content="product" />
+  <meta property="og:title" content="${escapeHtml(title)} | OJAS INDIA" />
+  <meta property="og:description" content="${escapeHtml(formattedDescription)}" />
+  <meta property="og:image" content="${escapeHtml(imageUrl)}" />
+  <meta property="og:url" content="${escapeHtml(canonicalUrl)}" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="${title} | My Collections For You" />
-  <meta name="twitter:description" content="${formattedDescription}" />
-  <meta name="twitter:image" content="${imageUrl}" />
+  <meta name="twitter:title" content="${escapeHtml(title)} | OJAS INDIA" />
+  <meta name="twitter:description" content="${escapeHtml(formattedDescription)}" />
+  <meta name="twitter:image" content="${escapeHtml(imageUrl)}" />
         `;
+
+        const isAvailable = (product.stockQuantity === undefined || product.stockQuantity > 0) && product.inStock !== false;
 
         const productSchema = {
           "@context": "https://schema.org",
@@ -86,38 +166,82 @@ module.exports = async (req, res) => {
           "name": title,
           "image": imageUrl,
           "description": description ? description.substring(0, 300) : '',
-          "sku": String(product._id || id),
+          "sku": String(product._id || lookupId),
+          "brand": {
+            "@type": "Brand",
+            "name": "OJAS INDIA"
+          },
           "offers": {
             "@type": "Offer",
-            "url": productUrl,
+            "url": canonicalUrl,
             "priceCurrency": "INR",
             "price": Math.ceil(price),
-            "availability": "https://schema.org/InStock"
+            "availability": isAvailable ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+            "itemCondition": "https://schema.org/NewCondition"
           }
         };
-        const productJsonLd = `\n  <script type="application/ld+json">\n  ${JSON.stringify(productSchema, null, 2)}\n  </script>`;
 
-        // Replace the default title, description, and apple-mobile-web-app-title
+        const breadcrumbs = [
+          { name: "Home", url: `${DOMAIN}/` },
+          { name: "Shop", url: `${DOMAIN}/shop` }
+        ];
+
+        const catName = typeof product.category === 'object' ? product.category?.name : product.category;
+        if (catName && catName !== 'All') {
+          breadcrumbs.push({
+            name: catName,
+            url: `${DOMAIN}/shop/${slugify(catName)}`
+          });
+        }
+        breadcrumbs.push({
+          name: title,
+          url: canonicalUrl
+        });
+
+        const breadcrumbSchema = {
+          "@context": "https://schema.org",
+          "@type": "BreadcrumbList",
+          "itemListElement": breadcrumbs.map((crumb, idx) => ({
+            "@type": "ListItem",
+            "position": idx + 1,
+            "name": crumb.name,
+            "item": crumb.url
+          }))
+        };
+
+        const jsonLd = `\n  <script type="application/ld+json">\n  ${JSON.stringify(productSchema, null, 2)}\n  </script>\n  <script type="application/ld+json">\n  ${JSON.stringify(breadcrumbSchema, null, 2)}\n  </script>`;
+
         let modifiedHtml = baseHtml
-          .replace(/<title>.*?<\/title>/g, '')
-          .replace(/<meta name="description" content=".*?">/g, '')
-          .replace(/<meta name="apple-mobile-web-app-title" content=".*?">/g, '');
+          .replace(/<title>.*?<\/title>/gi, '')
+          .replace(/<link\s+rel=["']canonical["'][^>]*>/gi, '')
+          .replace(/<meta\s+name=["']description["'][^>]*>/gi, '')
+          .replace(/<meta\s+property=["']og:title["'][^>]*>/gi, '')
+          .replace(/<meta\s+property=["']og:description["'][^>]*>/gi, '')
+          .replace(/<meta\s+property=["']og:image["'][^>]*>/gi, '')
+          .replace(/<meta\s+property=["']og:url["'][^>]*>/gi, '')
+          .replace(/<meta\s+property=["']og:type["'][^>]*>/gi, '')
+          .replace(/<meta\s+name=["']twitter:card["'][^>]*>/gi, '')
+          .replace(/<meta\s+name=["']twitter:title["'][^>]*>/gi, '')
+          .replace(/<meta\s+name=["']twitter:description["'][^>]*>/gi, '')
+          .replace(/<meta\s+name=["']twitter:image["'][^>]*>/gi, '');
 
-        // Support GTM_ID from environment if configured
         if (process.env.GTM_ID && process.env.GTM_ID !== 'GTM-XXXXXXX') {
           modifiedHtml = modifiedHtml.replace(/GTM-XXXXXXX/g, process.env.GTM_ID);
         }
 
-        // Insert new meta tags and product JSON-LD right after the opening <head> tag
-        modifiedHtml = modifiedHtml.replace('<head>', `<head>${ogMetaTags}${productJsonLd}`);
+        // Inject meta and schema in <head>
+        modifiedHtml = modifiedHtml.replace('<head>', `<head>${ogMetaTags}${jsonLd}`);
+
+        // Inject semantic H1 in <body>
+        const semanticH1 = `<div id="seo-page-h1" style="position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0;"><h1>${escapeHtml(title)}</h1></div>`;
+        modifiedHtml = modifiedHtml.replace('<body>', `<body>\n  ${semanticH1}`);
 
         return res.status(200).send(modifiedHtml);
       }
     }
   } catch (error) {
-    console.error('Error rendering dynamic preview:', error);
+    console.error('Error rendering dynamic product preview:', error);
   }
 
-  // Return base HTML as fallback if product fetching failed
   res.status(200).send(baseHtml);
 };

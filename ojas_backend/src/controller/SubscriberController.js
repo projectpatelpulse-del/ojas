@@ -1,4 +1,5 @@
 const Subscriber = require("../model/Subscriber.js");
+const { sendNewsletterWelcomeEmail } = require("../service/emailService.js");
 
 // Public: Subscribe newsletter
 exports.subscribeNewsletter = async (req, res) => {
@@ -15,17 +16,19 @@ exports.subscribeNewsletter = async (req, res) => {
       if (existing.status === "Unsubscribed") {
         existing.status = "Subscribed";
         await existing.save();
-        return res.status(200).json({ success: true, message: "Welcome back! Successfully re-subscribed to newsletter." });
+        sendNewsletterWelcomeEmail(cleanEmail).catch(err => console.error("Error sending newsletter welcome email:", err));
+        return res.status(200).json({ success: true, message: "Welcome back! Successfully re-subscribed to newsletter. A confirmation has been sent to your email." });
       }
       return res.status(200).json({ success: true, message: "You are already subscribed to our newsletter!" });
     }
 
     const subscriber = new Subscriber({ email: cleanEmail });
     await subscriber.save();
+    sendNewsletterWelcomeEmail(cleanEmail).catch(err => console.error("Error sending newsletter welcome email:", err));
 
     res.status(201).json({
       success: true,
-      message: "Successfully subscribed to newsletter!",
+      message: "Successfully subscribed to newsletter! A confirmation has been sent to your email.",
       data: subscriber,
     });
   } catch (error) {

@@ -9,7 +9,8 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 import 'package:ojas_user/core/services/api_service.dart';
 import 'package:ojas_user/core/services/socket_service.dart';
-import 'package:ojas_user/features/home/presentation/pages/blog_detail_page.dart';
+import 'package:go_router/go_router.dart';
+import '../../../../core/services/seo_helper.dart';
 
 class BlogPage extends StatefulWidget {
   const BlogPage({super.key});
@@ -24,11 +25,19 @@ class _BlogPageState extends State<BlogPage> {
   List<String> _categories = ['All'];
   bool _isLoading = true;
   
+  final TextEditingController _blogEmailController = TextEditingController();
+  bool _isSubscribing = false;
+  bool _isBlogSubscribed = false;
+  String _subscribedBlogEmail = '';
+
   late Function(dynamic) _adminUpdateListener;
 
   @override
   void initState() {
     super.initState();
+    SeoHelper.setCanonical('/blog');
+    SeoHelper.setRobotsDirective(noIndex: false);
+    SeoHelper.setSemanticH1('OJAS INDIA Blog - Spiritual Insights, Traditions & Guides');
     _fetchBlogs();
     _setupSocketListener();
   }
@@ -43,8 +52,72 @@ class _BlogPageState extends State<BlogPage> {
 
   @override
   void dispose() {
+    _blogEmailController.dispose();
     SocketService.instance.off('blog', _adminUpdateListener);
     super.dispose();
+  }
+
+  Future<void> _handleBlogSubscribe() async {
+    final email = _blogEmailController.text.trim();
+    if (email.isEmpty || !RegExp(r'^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$').hasMatch(email)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please enter a valid email address'),
+          backgroundColor: AppColors.errorRed,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isSubscribing = true);
+    try {
+      final response = await http.post(
+        Uri.parse('${ApiService.baseUrl}/home/subscribe'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'email': email}),
+      );
+
+      final data = jsonDecode(response.body);
+      if (mounted) {
+        if (response.statusCode == 200 || response.statusCode == 201) {
+          setState(() {
+            _isBlogSubscribed = true;
+            _subscribedBlogEmail = email;
+          });
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(data['message'] ?? 'Successfully subscribed to newsletter! A confirmation has been sent to your email.'),
+              backgroundColor: AppColors.successGreen,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+          _blogEmailController.clear();
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(data['message'] ?? 'Failed to subscribe.'),
+              backgroundColor: AppColors.errorRed,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Error subscribing. Please try again.'),
+            backgroundColor: AppColors.errorRed,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSubscribing = false);
+      }
+    }
   }
 
   Future<void> _fetchBlogs() async {
@@ -284,56 +357,94 @@ class _BlogPageState extends State<BlogPage> {
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 32),
-          SizedBox(
-            width: isMobile ? double.infinity : 500,
-            child: Flex(
-              direction: isMobile ? Axis.vertical : Axis.horizontal,
-              children: [
-                Expanded(
-                  flex: isMobile ? 0 : 1,
-                  child: Container(
-                    height: 50,
-                    decoration: BoxDecoration(
-                      color: AppColors.white.withValues(alpha: 0.15),
-                      borderRadius: isMobile ? BorderRadius.circular(8) : const BorderRadius.horizontal(left: Radius.circular(8)),
-                      border: Border.all(color: AppColors.white.withValues(alpha: 0.3)),
+          if (_isBlogSubscribed)
+            Container(
+              padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 24),
+              decoration: BoxDecoration(
+                color: AppColors.white.withValues(alpha: 0.2),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.white.withValues(alpha: 0.4)),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.check_circle, color: AppColors.white, size: 24),
+                  const SizedBox(width: 12),
+                  Flexible(
+                    child: Text(
+                      'Thank you for subscribing! A welcome confirmation has been sent to $_subscribedBlogEmail.',
+                      style: GoogleFonts.inter(color: AppColors.white, fontWeight: FontWeight.w600, fontSize: 14),
                     ),
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
-                    child: TextField(
-                      style: const TextStyle(color: AppColors.white),
-                      decoration: InputDecoration(
-                        hintText: 'Enter your email',
-                        hintStyle: GoogleFonts.inter(color: AppColors.white.withValues(alpha: 0.6), fontSize: 14),
-                        border: InputBorder.none,
+                  ),
+                ],
+              ),
+            )
+          else
+            SizedBox(
+              width: isMobile ? double.infinity : 500,
+              child: Flex(
+                direction: isMobile ? Axis.vertical : Axis.horizontal,
+                children: [
+                  Expanded(
+                    flex: isMobile ? 0 : 1,
+                    child: Container(
+                      height: 50,
+                      decoration: BoxDecoration(
+                        color: AppColors.white.withValues(alpha: 0.15),
+                        borderRadius: isMobile ? BorderRadius.circular(8) : const BorderRadius.horizontal(left: Radius.circular(8)),
+                        border: Border.all(color: AppColors.white.withValues(alpha: 0.3)),
+                      ),
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: TextField(
+                        controller: _blogEmailController,
+                        style: const TextStyle(color: AppColors.white),
+                        onSubmitted: (_) => _handleBlogSubscribe(),
+                        decoration: InputDecoration(
+                          hintText: 'Enter your email',
+                          hintStyle: GoogleFonts.inter(color: AppColors.white.withValues(alpha: 0.6), fontSize: 14),
+                          border: InputBorder.none,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                if (isMobile) const SizedBox(height: 12),
-                Container(
-                  height: 50,
-                  width: isMobile ? double.infinity : null,
-                  padding: const EdgeInsets.symmetric(horizontal: 24),
-                  decoration: BoxDecoration(
-                    color: AppColors.white,
+                  if (isMobile) const SizedBox(height: 12),
+                  InkWell(
+                    onTap: _isSubscribing ? null : _handleBlogSubscribe,
                     borderRadius: isMobile ? BorderRadius.circular(8) : const BorderRadius.horizontal(right: Radius.circular(8)),
-                  ),
-                  alignment: Alignment.center,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        'Subscribe',
-                        style: GoogleFonts.inter(color: AppColors.primaryPink, fontWeight: FontWeight.bold, fontSize: 15),
+                    child: Container(
+                      height: 50,
+                      width: isMobile ? double.infinity : null,
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      decoration: BoxDecoration(
+                        color: AppColors.white,
+                        borderRadius: isMobile ? BorderRadius.circular(8) : const BorderRadius.horizontal(right: Radius.circular(8)),
                       ),
-                      const SizedBox(width: 8),
-                      const Icon(Icons.arrow_forward, color: AppColors.primaryPink, size: 16),
-                    ],
+                      alignment: Alignment.center,
+                      child: _isSubscribing
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                valueColor: AlwaysStoppedAnimation<Color>(AppColors.primaryPink),
+                              ),
+                            )
+                          : Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  'Subscribe',
+                                  style: GoogleFonts.inter(color: AppColors.primaryPink, fontWeight: FontWeight.bold, fontSize: 15),
+                                ),
+                                const SizedBox(width: 8),
+                                const Icon(Icons.arrow_forward, color: AppColors.primaryPink, size: 16),
+                              ],
+                            ),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -351,14 +462,9 @@ class _BlogCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return InkWell(
       onTap: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => BlogDetailPage(
-              blogId: article['_id'],
-              initialData: article,
-            ),
-          ),
+        context.push(
+          '/blog/${article['_id']}',
+          extra: article,
         );
       },
       child: Container(

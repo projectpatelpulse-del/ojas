@@ -10,6 +10,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../../../../core/services/session_service.dart';
 import '../../../auth/domain/models/user_model.dart';
 import 'package:ojas_user/core/routes/app_router.dart';
+import 'package:ojas_user/core/widgets/google_maps_embed_widget.dart';
 
 class OjasFooter extends StatelessWidget {
   const OjasFooter({super.key});
@@ -186,6 +187,14 @@ class OjasFooter extends StatelessWidget {
               ],
             ),
             
+            // Google Maps Store Location Embed
+            const SizedBox(height: 36),
+            GoogleMapsEmbedWidget(
+              height: isMobile ? 220 : 260,
+              showHeader: true,
+            ),
+            const SizedBox(height: 12),
+
             // PAYMENT MODES BADGES ROW
             _buildPaymentBadges(isMobile, settings),
             

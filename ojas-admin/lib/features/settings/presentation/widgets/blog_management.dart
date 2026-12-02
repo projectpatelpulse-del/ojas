@@ -274,6 +274,9 @@ class _BlogFormDialogState extends State<BlogFormDialog> {
   late TextEditingController _categoryController;
   late TextEditingController _authorNameController;
   late TextEditingController _readingTimeController;
+  late TextEditingController _metaTitleController;
+  late TextEditingController _metaDescriptionController;
+  late TextEditingController _metaKeywordsController;
   
   bool _isFeatured = false;
   bool _isSaving = false;
@@ -289,7 +292,24 @@ class _BlogFormDialogState extends State<BlogFormDialog> {
     _categoryController = TextEditingController(text: widget.blog?['category'] ?? '');
     _authorNameController = TextEditingController(text: widget.blog?['authorName'] ?? 'Admin');
     _readingTimeController = TextEditingController(text: widget.blog?['readingTime'] ?? '5 min read');
+    _metaTitleController = TextEditingController(text: widget.blog?['metaTitle'] ?? '');
+    _metaDescriptionController = TextEditingController(text: widget.blog?['metaDescription'] ?? '');
+    _metaKeywordsController = TextEditingController(text: widget.blog?['metaKeywords'] ?? '');
     _isFeatured = widget.blog?['isFeatured'] ?? false;
+  }
+
+  @override
+  void dispose() {
+    _titleController.dispose();
+    _subtitleController.dispose();
+    _contentController.dispose();
+    _categoryController.dispose();
+    _authorNameController.dispose();
+    _readingTimeController.dispose();
+    _metaTitleController.dispose();
+    _metaDescriptionController.dispose();
+    _metaKeywordsController.dispose();
+    super.dispose();
   }
 
   Future<void> _pickImage() async {
@@ -311,12 +331,15 @@ class _BlogFormDialogState extends State<BlogFormDialog> {
     setState(() => _isSaving = true);
     try {
       final Map<String, dynamic> data = {
-        'title': _titleController.text,
-        'subtitle': _subtitleController.text,
-        'content': _contentController.text,
-        'category': _categoryController.text,
-        'authorName': _authorNameController.text,
-        'readingTime': _readingTimeController.text,
+        'title': _titleController.text.trim(),
+        'subtitle': _subtitleController.text.trim(),
+        'content': _contentController.text.trim(),
+        'category': _categoryController.text.trim(),
+        'authorName': _authorNameController.text.trim(),
+        'readingTime': _readingTimeController.text.trim(),
+        'metaTitle': _metaTitleController.text.trim(),
+        'metaDescription': _metaDescriptionController.text.trim(),
+        'metaKeywords': _metaKeywordsController.text.trim(),
         'isFeatured': _isFeatured,
       };
 
@@ -388,6 +411,73 @@ class _BlogFormDialogState extends State<BlogFormDialog> {
                     const Text('Featured Article'),
                   ],
                 ),
+                const SizedBox(height: 20),
+                const Divider(),
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFE2E8F0)),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(6),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF8B5CF6).withOpacity(0.12),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: const Icon(Icons.travel_explore, size: 18, color: Color(0xFF8B5CF6)),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'SEO Meta Details',
+                                  style: GoogleFonts.outfit(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.bold,
+                                    color: const Color(0xFF0F172A),
+                                  ),
+                                ),
+                                Text(
+                                  'Search engine optimization tags for search ranking and social sharing',
+                                  style: GoogleFonts.inter(fontSize: 12, color: Colors.grey.shade600),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      _buildTextField(
+                        '1. Meta Title',
+                        _metaTitleController,
+                        hint: 'SEO title (falls back to Blog Title if empty)',
+                      ),
+                      const SizedBox(height: 14),
+                      _buildTextField(
+                        '2. Meta Description',
+                        _metaDescriptionController,
+                        maxLines: 3,
+                        hint: 'Search snippet description (falls back to subtitle/content preview if empty)',
+                      ),
+                      const SizedBox(height: 14),
+                      _buildTextField(
+                        '3. Meta Keywords',
+                        _metaKeywordsController,
+                        hint: 'e.g. pooja, rituals, spiritual gifts, brass mandir items',
+                      ),
+                    ],
+                  ),
+                ),
               ],
             ),
           ),
@@ -447,7 +537,7 @@ class _BlogFormDialogState extends State<BlogFormDialog> {
     );
   }
 
-  Widget _buildTextField(String label, TextEditingController controller, {bool required = false, int maxLines = 1}) {
+  Widget _buildTextField(String label, TextEditingController controller, {bool required = false, int maxLines = 1, String? hint}) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -458,6 +548,8 @@ class _BlogFormDialogState extends State<BlogFormDialog> {
           maxLines: maxLines,
           validator: required ? (v) => v!.isEmpty ? 'Field required' : null : null,
           decoration: InputDecoration(
+            hintText: hint,
+            hintStyle: GoogleFonts.inter(color: Colors.grey.shade400, fontSize: 13),
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
             contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
           ),

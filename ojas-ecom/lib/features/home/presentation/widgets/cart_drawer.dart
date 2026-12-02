@@ -241,6 +241,30 @@ class _CartDrawerState extends State<CartDrawer> {
                               if (p == null) continue;
                               final qty = item['quantity'] ?? 1;
                               final varObj = item['variation'];
+
+                              // Check if item is out of stock
+                              int availableStock = (p['stock'] is num) ? (p['stock'] as num).toInt() : 0;
+                              if (varObj != null && varObj['stock'] != null && varObj['stock'] is num) {
+                                availableStock = (varObj['stock'] as num).toInt();
+                              }
+                              if (availableStock <= 0) {
+                                if (context.mounted) {
+                                  final varTitle = (varObj != null && varObj['title'] != null && varObj['title'].toString().trim().isNotEmpty)
+                                      ? ' (${varObj['title']})'
+                                      : '';
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(
+                                        '${p['name']}$varTitle is out of stock. Please remove it from your cart before proceeding to checkout.',
+                                      ),
+                                      backgroundColor: AppColors.errorRed,
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
+                                }
+                                return;
+                              }
+
                               int moq = p['moq'] ?? 1;
                               if (varObj != null &&
                                   varObj['moq'] != null &&
@@ -255,6 +279,7 @@ class _CartDrawerState extends State<CartDrawer> {
                                         '${p['name']} requires a minimum order quantity of $moq',
                                       ),
                                       backgroundColor: AppColors.errorRed,
+                                      behavior: SnackBarBehavior.floating,
                                     ),
                                   );
                                 }

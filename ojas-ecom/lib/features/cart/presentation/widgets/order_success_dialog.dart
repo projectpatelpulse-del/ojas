@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:lottie/lottie.dart';
 import 'package:ojas_user/core/constants/app_colors.dart';
+import 'package:ojas_user/core/routes/app_router.dart';
 
 class OrderSuccessDialog extends StatefulWidget {
   final String? referralCode;
@@ -43,8 +44,9 @@ class _OrderSuccessDialogState extends State<OrderSuccessDialog> {
     _redirectTimer?.cancel();
     Navigator.of(context).popUntil((route) => route.isFirst);
     if (widget.referredProductId != null) {
-      Navigator.of(context).pushNamed(
-        '/product-detail?id=${widget.referredProductId}&ref=${widget.referralCode}',
+      AppRouter.push(
+        context,
+        '/product/${widget.referredProductId}${widget.referralCode != null ? "?ref=${widget.referralCode}" : ""}',
       );
     }
   }
@@ -110,6 +112,7 @@ class _OrderSuccessDialogState extends State<OrderSuccessDialog> {
                     _navigateToProduct();
                   } else {
                     Navigator.of(context).popUntil((route) => route.isFirst);
+                    AppRouter.go(context, '/shop');
                   }
                 },
                 style: ElevatedButton.styleFrom(

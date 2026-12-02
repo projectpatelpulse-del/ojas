@@ -11,12 +11,17 @@ import 'package:ojas_user/features/home/presentation/widgets/just_for_you_sectio
 import 'package:ojas_user/features/home/presentation/widgets/latest_products_section.dart';
 import 'package:ojas_user/features/home/presentation/widgets/ads_and_subscribe_section.dart';
 import '../../../../core/controllers/settings_controller.dart';
+import '../../../../core/services/seo_helper.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
   @override
   Widget build(BuildContext context) {
+    SeoHelper.setCanonical('/');
+    SeoHelper.setRobotsDirective(noIndex: false);
+    SeoHelper.setSemanticH1('OJAS INDIA - Premium Pooja & Spiritual Essentials');
+
     return OjasLayout(
       activeTitle: 'HOME',
       onRefresh: () async {

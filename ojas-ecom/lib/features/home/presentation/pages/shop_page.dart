@@ -14,6 +14,7 @@ import 'package:ojas_user/core/routes/app_router.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 import '../../../../core/services/session_service.dart';
+import '../../../../core/services/seo_helper.dart';
 
 class ShopPage extends StatefulWidget {
   final String? initialCategory;
@@ -116,6 +117,33 @@ class _ShopPageState extends State<ShopPage> {
       fullUrl += '${url.contains('?') ? '&' : '?'}search=${Uri.encodeComponent(_searchQuery)}';
     }
     UrlHelper.updateBrowserUrl(fullUrl, pushState: pushState);
+
+    // Technical SEO: Manage Canonical, Robots Directive, and H1
+    final bool hasParameterFilters = _searchQuery.isNotEmpty || 
+        _selectedPrice != 'All' || 
+        _selectedBrand != 'All' || 
+        _inStockOnly || 
+        _sortBy != 'Featured' || 
+        _currentPage > 1;
+
+    if (hasParameterFilters) {
+      // Filter combinations and searches get noindex, follow with canonical pointing to base category/shop
+      SeoHelper.setRobotsDirective(noIndex: true);
+      SeoHelper.setCanonical(url);
+    } else {
+      // Clean indexable category/subcategory pages
+      SeoHelper.setRobotsDirective(noIndex: false);
+      SeoHelper.setCanonical(url);
+    }
+
+    String heading = 'All Products';
+    if (_selectedCategory != 'All') {
+      heading = _selectedCategory;
+      if (_selectedSubCategory != 'All') {
+        heading = '$_selectedSubCategory - $_selectedCategory';
+      }
+    }
+    SeoHelper.setSemanticH1('$heading | OJAS INDIA');
   }
 
   void _resolveInitialCategory() {
@@ -435,7 +463,7 @@ class _ShopPageState extends State<ShopPage> {
         debugPrint('   Current Route: /shop');
         debugPrint('   Can Pop in Stack: false (Direct URL Landing)');
         debugPrint('   Destination: Navigating to Home (/)');
-        Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+        AppRouter.go(context, '/');
       },
       child: ListenableBuilder(
         listenable: HomeController.instance,
@@ -745,7 +773,7 @@ class _ShopPageState extends State<ShopPage> {
                           if (canPop) {
                             Navigator.of(context).pop();
                           } else {
-                            Navigator.of(context).pushReplacementNamed('/');
+                            AppRouter.go(context, '/');
                           }
                         },
                         borderRadius: BorderRadius.circular(8),
@@ -810,7 +838,7 @@ class _ShopPageState extends State<ShopPage> {
                           if (canPop) {
                             Navigator.of(context).pop();
                           } else {
-                            Navigator.of(context).pushReplacementNamed('/');
+                            AppRouter.go(context, '/');
                           }
                         },
                         borderRadius: BorderRadius.circular(8),

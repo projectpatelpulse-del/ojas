@@ -145,23 +145,61 @@ exports.createOrder = async (req, res) => {
                 const product = item.product;
                 const quantity = Number(item.quantity || 1);
 
-                // Atomic update: only deduct if stock >= quantity
-                const updatedProduct = await Product.findOneAndUpdate(
-                    { _id: product._id, stock: { $gte: quantity } },
-                    { $inc: { stock: -quantity } },
-                    { returnDocument: 'after' }
-                );
+                let updatedProduct = null;
+                if (item.variationId && product.variations && product.variations.length > 0) {
+                    const varObj = product.variations.find(v => v._id?.toString() === item.variationId || v.id?.toString() === item.variationId);
+                    const varTitle = varObj?.title ? ` (${varObj.title})` : "";
+                    
+                    updatedProduct = await Product.findOneAndUpdate(
+                        {
+                            _id: product._id,
+                            stock: { $gte: quantity },
+                            variations: {
+                                $elemMatch: {
+                                    _id: item.variationId,
+                                    stock: { $gte: quantity }
+                                }
+                            }
+                        },
+                        {
+                            $inc: {
+                                stock: -quantity,
+                                "variations.$.stock": -quantity
+                            }
+                        },
+                        { returnDocument: 'after' }
+                    );
 
-                if (!updatedProduct) {
-                    throw new Error(`Product "${product.name}" is out of stock or does not have enough stock available.`);
+                    if (!updatedProduct) {
+                        throw new Error(`Product "${product.name}"${varTitle} is out of stock or does not have enough stock available.`);
+                    }
+
+                    deductedProducts.push({ product: product._id, variationId: item.variationId, quantity: quantity });
+                } else {
+                    updatedProduct = await Product.findOneAndUpdate(
+                        { _id: product._id, stock: { $gte: quantity } },
+                        { $inc: { stock: -quantity } },
+                        { returnDocument: 'after' }
+                    );
+
+                    if (!updatedProduct) {
+                        throw new Error(`Product "${product.name}" is out of stock or does not have enough stock available.`);
+                    }
+
+                    deductedProducts.push({ product: product._id, quantity: quantity });
                 }
-
-                deductedProducts.push({ product: product._id, quantity: quantity });
             }
         } catch (stockError) {
             // Rollback already deducted stock
             for (const dp of deductedProducts) {
-                await Product.findByIdAndUpdate(dp.product, { $inc: { stock: dp.quantity } });
+                if (dp.variationId) {
+                    await Product.findOneAndUpdate(
+                        { _id: dp.product, "variations._id": dp.variationId },
+                        { $inc: { stock: dp.quantity, "variations.$.stock": dp.quantity } }
+                    );
+                } else {
+                    await Product.findByIdAndUpdate(dp.product, { $inc: { stock: dp.quantity } });
+                }
             }
             return res.status(400).json({ success: false, message: stockError.message });
         }

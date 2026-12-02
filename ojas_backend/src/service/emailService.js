@@ -473,3 +473,50 @@ exports.sendVendorVerificationEmail = async (email, vendorName, otp) => {
         throw error;
     }
 };
+
+/**
+ * Send Newsletter Subscription Confirmation Email
+ */
+exports.sendNewsletterWelcomeEmail = async (email) => {
+    try {
+        const transporter = await getTransporter();
+        const setting = await Setting.findOne();
+        const emailUser = setting?.emailUser || process.env.EMAIL_USER;
+
+        const emailTemplate = `
+            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: auto; border: 1px solid #eee; border-radius: 12px; padding: 24px; background-color: #ffffff;">
+                <div style="text-align: center; margin-bottom: 20px;">
+                    <h1 style="color: #7B1113; margin: 0; font-size: 28px;">OJAS INDIA</h1>
+                    <p style="color: #64748B; font-size: 14px; margin-top: 4px;">Premium Marketplace for Pooja, Spiritual & Handicraft Essentials</p>
+                </div>
+                <hr style="border: 0; border-top: 1px solid #f1f5f9; margin: 20px 0;" />
+                <h2 style="color: #0F172A; font-size: 20px;">Welcome to OJAS INDIA! 🎉</h2>
+                <p style="color: #334155; font-size: 15px; line-height: 1.6;">
+                    Thank you for subscribing to our newsletter! You're now officially in the loop to receive:
+                </p>
+                <ul style="color: #334155; font-size: 14px; line-height: 1.8;">
+                    <li>🔥 <strong>Exclusive flash deals & seasonal offers</strong></li>
+                    <li>✨ <strong>New arrivals of handcrafted pooja and spiritual decor</strong></li>
+                    <li>📖 <strong>Vedic rituals, festive guides, and artisan stories</strong></li>
+                </ul>
+                <div style="text-align: center; margin: 30px 0;">
+                    <a href="https://ojasindia.com/shop" style="background-color: #7B1113; color: #ffffff; text-decoration: none; padding: 12px 28px; border-radius: 8px; font-weight: bold; display: inline-block;">Explore Latest Collections</a>
+                </div>
+                <p style="color: #94A3B8; font-size: 12px; text-align: center; margin-top: 30px;">
+                    If you did not request this subscription, you can ignore this email or unsubscribe at any time.<br/>
+                    © ${new Date().getFullYear()} OJAS INDIA. All rights reserved.
+                </p>
+            </div>
+        `;
+
+        await transporter.sendMail({
+            from: `"OJAS INDIA" <${emailUser}>`,
+            to: email,
+            subject: "Welcome to OJAS INDIA Newsletter! ✨",
+            html: emailTemplate,
+        });
+        console.log(`[EmailService] Newsletter confirmation email sent to: ${email}`);
+    } catch (error) {
+        console.error("[EmailService] Error sending newsletter welcome email:", error.message);
+    }
+};

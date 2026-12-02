@@ -267,7 +267,31 @@ backgroundColor: AppColors.primaryPink,                    foregroundColor: AppC
                     ),
                   ),
                   ElevatedButton(
-                    onPressed: () => setState(() => _activeStep = 2),
+                    onPressed: () {
+                      for (var item in _cartController.items) {
+                        final p = item['product'];
+                        if (p == null) continue;
+                        final varObj = item['variation'];
+                        int availableStock = (p['stock'] is num) ? (p['stock'] as num).toInt() : 0;
+                        if (varObj != null && varObj['stock'] != null && varObj['stock'] is num) {
+                          availableStock = (varObj['stock'] as num).toInt();
+                        }
+                        if (availableStock <= 0) {
+                          final varTitle = (varObj != null && varObj['title'] != null && varObj['title'].toString().trim().isNotEmpty)
+                              ? ' (${varObj['title']})'
+                              : '';
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text('${p['name']}$varTitle is out of stock. Please remove it from your cart.'),
+                              backgroundColor: AppColors.errorRed,
+                              behavior: SnackBarBehavior.floating,
+                            ),
+                          );
+                          return;
+                        }
+                      }
+                      setState(() => _activeStep = 2);
+                    },
                     style: ElevatedButton.styleFrom(
                       backgroundColor: AppColors.accentOrange,
                       padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 16),
@@ -664,6 +688,29 @@ backgroundColor: AppColors.primaryPink,                    foregroundColor: AppC
         const SnackBar(content: Text('Please select a delivery address')),
       );
       return;
+    }
+
+    for (var item in _cartController.items) {
+      final p = item['product'];
+      if (p == null) continue;
+      final varObj = item['variation'];
+      int availableStock = (p['stock'] is num) ? (p['stock'] as num).toInt() : 0;
+      if (varObj != null && varObj['stock'] != null && varObj['stock'] is num) {
+        availableStock = (varObj['stock'] as num).toInt();
+      }
+      if (availableStock <= 0) {
+        final varTitle = (varObj != null && varObj['title'] != null && varObj['title'].toString().trim().isNotEmpty)
+            ? ' (${varObj['title']})'
+            : '';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('${p['name']}$varTitle is out of stock. Please remove it from your cart before placing order.'),
+            backgroundColor: AppColors.errorRed,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+        return;
+      }
     }
 
     setState(() => _isLoading = true);

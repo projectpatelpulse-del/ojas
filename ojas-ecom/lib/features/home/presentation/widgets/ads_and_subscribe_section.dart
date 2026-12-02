@@ -8,6 +8,7 @@ import 'package:ojas_user/core/utils/responsive.dart';
 import 'package:ojas_user/core/controllers/home_controller.dart';
 import 'package:ojas_user/core/services/api_service.dart';
 import 'package:ojas_user/core/routes/app_router.dart';
+import '../../../../core/services/seo_helper.dart';
 
 class AdsAndSubscribeSection extends StatelessWidget {
   const AdsAndSubscribeSection({super.key});
@@ -292,6 +293,8 @@ class _SubscribeCardState extends State<_SubscribeCard> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   bool _isSubmitting = false;
+  bool _subscribedSuccess = false;
+  String _subscribedEmail = '';
 
   Future<void> _handleSubscribe() async {
     if (!_formKey.currentState!.validate()) return;
@@ -309,9 +312,14 @@ class _SubscribeCardState extends State<_SubscribeCard> {
       final data = jsonDecode(response.body);
       if (mounted) {
         if (response.statusCode == 200 || response.statusCode == 201) {
+          SeoHelper.trackLead(leadType: 'newsletter_subscription', formName: 'Home Stay in the Loop');
+          setState(() {
+            _subscribedSuccess = true;
+            _subscribedEmail = email;
+          });
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(data['message'] ?? 'Successfully subscribed to newsletter!'),
+              content: Text(data['message'] ?? 'Successfully subscribed to newsletter! A confirmation has been sent to your email.'),
               backgroundColor: AppColors.successGreen,
               behavior: SnackBarBehavior.floating,
             ),
@@ -413,6 +421,47 @@ class _SubscribeCardState extends State<_SubscribeCard> {
             ),
           ),
           const SizedBox(height: 32),
+
+          if (_subscribedSuccess) ...[
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              margin: const EdgeInsets.only(bottom: 20),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF0FDF4),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFF86EFAC)),
+              ),
+              child: Row(
+                children: [
+                  const Icon(Icons.check_circle_rounded, color: Color(0xFF16A34A), size: 24),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'You have subscribed!',
+                          style: GoogleFonts.inter(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: const Color(0xFF166534),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'A welcome confirmation email has been sent to $_subscribedEmail.',
+                          style: GoogleFonts.inter(
+                            fontSize: 12,
+                            color: const Color(0xFF15803D),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
 
           // Input field
           TextFormField(

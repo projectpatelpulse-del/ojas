@@ -45,13 +45,16 @@ class _AuthScreenState extends State<AuthScreen> {
   @override
   Widget build(BuildContext context) {
     final bool isMobile = Responsive.isMobile(context);
+    final double screenWidth = MediaQuery.of(context).size.width;
+    final double horizontalMargin = screenWidth < 360 ? 10 : 16;
+    final double horizontalPadding = screenWidth < 360 ? 14 : (isMobile ? 24 : 40);
 
     return ShellScreen(
       child: Container(
         color: AppColors.bgSecondaryLight,
         child: Center(
           child: SingleChildScrollView(
-            padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+            padding: EdgeInsets.symmetric(vertical: 24, horizontal: horizontalMargin),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -63,7 +66,7 @@ class _AuthScreenState extends State<AuthScreen> {
                 Container(
                   width: isMobile ? double.infinity : 480,
                   constraints: const BoxConstraints(maxWidth: 480),
-                  padding: EdgeInsets.symmetric(horizontal: isMobile ? 24 : 40, vertical: 32),
+                  padding: EdgeInsets.symmetric(horizontal: horizontalPadding, vertical: isMobile ? 24 : 32),
                   decoration: BoxDecoration(
                     color: AppColors.white,
                     borderRadius: BorderRadius.circular(20),

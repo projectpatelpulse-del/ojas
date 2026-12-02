@@ -106,16 +106,22 @@ exports.assignDelhivery = async (req, res) => {
         // }];
         // ─────────────────────────────────────────────────────────────────────────────
 
-        // Build base common fields shared across all parcels
+        // Build base common fields shared across all parcels (sanitized for external courier parsers)
+        const sanitizeField = (val, maxLen) => {
+            if (!val) return "";
+            let s = String(val).replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
+            return maxLen && s.length > maxLen ? s.substring(0, maxLen) : s;
+        };
+
         const baseShipment = {
-            name: userName,
-            add: shipping.add || defaultAddress,
-            city: shipping.city || order.shippingAddress?.city || "City",
-            state: shipping.state || order.shippingAddress?.state || "State",
-            pin: shipping.pin || order.shippingAddress?.zipCode || "000000",
+            name: sanitizeField(userName, 100),
+            add: sanitizeField(shipping.add || defaultAddress, 250),
+            city: sanitizeField(shipping.city || order.shippingAddress?.city || "City", 50),
+            state: sanitizeField(shipping.state || order.shippingAddress?.state || "State", 50),
+            pin: String(shipping.pin || order.shippingAddress?.zipCode || "000000").trim(),
             phone: cleanPhone,
             payment_mode: order.paymentMethod === "COD" ? "COD" : "Pre-paid",
-            products_desc: order.items?.map(i => i.name).join(", ") || "E-commerce Product",
+            products_desc: sanitizeField(order.items?.map(i => i.name).join(", ") || "E-commerce Product", 200),
             hsn_code: "",
             cod_amount: order.paymentMethod === "COD" ? order.totalAmount : 0,
             order_date: order.createdAt,

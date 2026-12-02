@@ -24,6 +24,11 @@ Disallow: /cart
 Disallow: /cart/
 Disallow: /checkout
 Disallow: /checkout/
+Disallow: /order-success
+Disallow: /order-success/
+Disallow: /track-order
+Disallow: /track-order/
+Disallow: /shared-collection/
 Disallow: /login
 Disallow: /login/
 Disallow: /register
@@ -36,6 +41,11 @@ Disallow: /orders
 Disallow: /orders/
 Disallow: /wishlist
 Disallow: /wishlist/
+
+# Block crawling of internal parameter URLs and duplicate filter combinations
+Disallow: /*?*ref=*
+Disallow: /*?*search=*
+Disallow: /*?*orderId=*
 
 # Sitemap location
 Sitemap: https://ojasindia.com/sitemap.xml

@@ -333,15 +333,26 @@ const addToCart = async (req, res) => {
             (item.variationId || "") === (variationId || "")
         );
         let minQty = 1;
+        let availableStock = 0;
         const product = await Product.findById(productId);
         if (product) {
             minQty = product.moq || 1;
+            availableStock = Number(product.stock || 0);
             if (variationId && product.variations && product.variations.length > 0) {
                 const selectedVar = product.variations.find(v => (v._id?.toString() === variationId || v.id?.toString() === variationId));
-                if (selectedVar && selectedVar.moq > 0) {
-                    minQty = selectedVar.moq;
+                if (selectedVar) {
+                    if (selectedVar.stock !== undefined) {
+                        availableStock = Number(selectedVar.stock);
+                    }
+                    if (selectedVar.moq > 0) {
+                        minQty = selectedVar.moq;
+                    }
                 }
             }
+        }
+
+        if (availableStock <= 0) {
+            return res.status(400).json({ success: false, message: "Item is currently out of stock and cannot be added to cart." });
         }
 
         let q = parseInt(quantity) || minQty;
@@ -515,8 +526,9 @@ const formatWishlist = async (wishlist) => {
 
         const finalPrice = selectedVar ? selectedVar.price : baseSellingPrice;
         const finalDiscountPrice = selectedVar ? (selectedVar.discountPrice || 0) : baseDiscountPrice;
+        const finalStock = selectedVar && selectedVar.stock !== undefined ? Number(selectedVar.stock) : Number(prod.stock || 0);
 
-        console.log(`[Backend Wishlist] Item: "${prod.name}" (_id: ${prod._id}) | Var: "${variationTitle || 'Base Product'}" (${variationId || 'None'}) | Raw Price: ₹${prod.price} -> Selling Price: ₹${finalPrice} (Vendor Commission: ${commissionRate}%)`);
+        console.log(`[Backend Wishlist] Item: "${prod.name}" (_id: ${prod._id}) | Var: "${variationTitle || 'Base Product'}" (${variationId || 'None'}) | Raw Price: ₹${prod.price} -> Selling Price: ₹${finalPrice} | Stock: ${finalStock} (Vendor Commission: ${commissionRate}%)`);
 
         return {
             ...prod,
@@ -528,6 +540,7 @@ const formatWishlist = async (wishlist) => {
             variationTitle: variationTitle,
             price: finalPrice,
             discountPrice: finalDiscountPrice,
+            stock: finalStock,
             images: itemImages,
             variations: updatedVariations,
         };

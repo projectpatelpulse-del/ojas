@@ -1,6 +1,41 @@
 const Blog = require('../model/Blog');
 const imagekit = require("../config/imagekit.js");
 
+function getBlogSeoMetadata(blog) {
+  const metaTitle = (blog.metaTitle && blog.metaTitle.trim())
+    ? blog.metaTitle.trim()
+    : `${blog.title || 'Blog Post'} | OJAS INDIA`;
+
+  let fallbackDesc = blog.subtitle && blog.subtitle.trim();
+  if (!fallbackDesc && blog.content) {
+    fallbackDesc = blog.content.replace(/<[^>]*>?/gm, '').trim();
+    if (fallbackDesc.length > 160) {
+      fallbackDesc = fallbackDesc.substring(0, 157) + '...';
+    }
+  }
+  const metaDescription = (blog.metaDescription && blog.metaDescription.trim())
+    ? blog.metaDescription.trim()
+    : (fallbackDesc || 'Discover inspiring articles, guides, and spiritual insights on OJAS INDIA.');
+
+  let fallbackKeywords = '';
+  if (blog.tags && Array.isArray(blog.tags) && blog.tags.length > 0) {
+    fallbackKeywords = blog.tags.join(', ');
+  } else {
+    fallbackKeywords = `${blog.category || 'General'}, OJAS INDIA, Indian Handicrafts, Spiritual, Pooja Articles`;
+  }
+  const metaKeywords = (blog.metaKeywords && blog.metaKeywords.trim())
+    ? blog.metaKeywords.trim()
+    : fallbackKeywords;
+
+  return {
+    metaTitle,
+    metaDescription,
+    metaKeywords
+  };
+}
+
+exports.getBlogSeoMetadata = getBlogSeoMetadata;
+
 exports.createBlog = async (req, res) => {
   try {
     let imageUrl = "";
@@ -61,7 +96,10 @@ exports.getBlogById = async (req, res) => {
       io.emit("blog", { type: "blog", action: "update", data: blog });
     }
 
-    res.status(200).json({ success: true, data: blog });
+    const blogData = blog.toObject();
+    blogData.seo = getBlogSeoMetadata(blog);
+
+    res.status(200).json({ success: true, data: blogData });
   } catch (error) {
     res.status(500).json({ success: false, message: error.message });
   }

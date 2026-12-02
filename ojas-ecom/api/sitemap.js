@@ -5,6 +5,24 @@ const path = require('path');
 const DOMAIN = process.env.PRODUCTION_DOMAIN || 'https://ojasindia.com';
 const API_BASE = process.env.API_BASE_URL || 'https://api.ojasindia.com/api';
 
+function fetchText(url) {
+  return new Promise((resolve) => {
+    https.get(url, { timeout: 8000 }, (res) => {
+      let data = '';
+      res.on('data', chunk => { data += chunk; });
+      res.on('end', () => {
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          resolve(data);
+        } else {
+          resolve(null);
+        }
+      });
+    }).on('error', () => {
+      resolve(null);
+    });
+  });
+}
+
 function fetchJson(url) {
   return new Promise((resolve) => {
     https.get(url, { timeout: 10000 }, (res) => {
@@ -94,6 +112,16 @@ module.exports = async (req, res) => {
   res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=86400');
 
   try {
+    // 1. Try to fetch pre-generated dynamic sitemap directly from backend for ultra-fast, synced delivery
+    try {
+      const backendXml = await fetchText(`${API_BASE}/home/sitemap.xml`);
+      if (backendXml && backendXml.includes('<urlset')) {
+        return res.status(200).send(backendXml);
+      }
+    } catch (e) {
+      console.warn('[API sitemap] Direct backend sitemap fetch failed, using fallback generator:', e.message);
+    }
+
     const today = new Date().toISOString().split('T')[0];
 
     const staticPages = [
@@ -165,6 +193,25 @@ module.exports = async (req, res) => {
       for (const catEntry of categoryUrlsMap.values()) {
         urls.push(catEntry);
       }
+    }
+
+    try {
+      const blogsRes = await fetchJson(`${API_BASE}/home/blogs`);
+      if (blogsRes && Array.isArray(blogsRes.data)) {
+        for (const blog of blogsRes.data) {
+          const id = blog._id || blog.id;
+          if (!id) continue;
+          const lastmod = formatDate(blog.updatedAt || blog.createdAt);
+          urls.push({
+            loc: `${DOMAIN}/blog/${id}`,
+            lastmod: lastmod,
+            changefreq: 'weekly',
+            priority: '0.8',
+          });
+        }
+      }
+    } catch (blogErr) {
+      console.error('[API sitemap] Error adding blogs:', blogErr);
     }
 
     let xml = '<?xml version="1.0" encoding="UTF-8"?>\n';

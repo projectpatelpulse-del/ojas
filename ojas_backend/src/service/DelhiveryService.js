@@ -101,9 +101,13 @@ class DelhiveryService {
             const headers = await this.getHeaders();
             delete headers["Content-Type"]; // Remove JSON content type
 
+            // URL-encode data parameter so that special characters, ampersands (&),
+            // and quotes in addresses or product names don't break x-www-form-urlencoded parsing
+            const postData = `format=json&data=${encodeURIComponent(JSON.stringify(payload))}`;
+
             const response = await axios.post(
                 `${this.getApiUrl()}/api/cmu/create.json`,
-                `format=json&data=${JSON.stringify(payload)}`,
+                postData,
                 {
                     headers: {
                         ...headers,

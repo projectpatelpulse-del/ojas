@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:http/http.dart' as http;
 import 'package:ojas_user/core/constants/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -13,6 +15,7 @@ import 'package:ojas_user/features/home/presentation/widgets/cart_drawer.dart';
 import 'package:ojas_user/features/home/domain/models/product_model.dart';
 import 'package:ojas_user/core/utils/url_helper.dart';
 import 'package:ojas_user/core/routes/app_router.dart';
+import '../../../../core/services/seo_helper.dart';
 
 class DealsPage extends StatefulWidget {
   const DealsPage({super.key});
@@ -47,6 +50,10 @@ class _DealsPageState extends State<DealsPage> {
 
   @override
   Widget build(BuildContext context) {
+    SeoHelper.setCanonical('/deals');
+    SeoHelper.setRobotsDirective(noIndex: false);
+    SeoHelper.setSemanticH1('Exclusive Deals & Flash Offers - OJAS INDIA');
+
     final bool isMobile = Responsive.isMobile(context);
     final bool isTablet = Responsive.isTablet(context);
     final bool canPop = Navigator.of(context).canPop();
@@ -55,11 +62,11 @@ class _DealsPageState extends State<DealsPage> {
       canPop: canPop,
       onPopInvokedWithResult: (bool didPop, dynamic result) {
         if (didPop) return;
-        Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
+        AppRouter.go(context, '/');
       },
       child: ListenableBuilder(
-        listenable: HomeController.instance,
-        builder: (context, _) {
+            listenable: HomeController.instance,
+            builder: (context, _) {
           final List<_DealProduct> deals = _deals;
 
           return OjasLayout(
@@ -79,7 +86,7 @@ class _DealsPageState extends State<DealsPage> {
                             if (Navigator.of(context).canPop()) {
                               Navigator.of(context).pop();
                             } else {
-                              Navigator.of(context).pushReplacementNamed('/');
+                              AppRouter.go(context, '/');
                             }
                           },
                           borderRadius: BorderRadius.circular(8),
@@ -323,8 +330,82 @@ class _DealsPageState extends State<DealsPage> {
   }
 }
 
-class _NeverMissDealSection extends StatelessWidget {
-  const _NeverMissDealSection();
+class _NeverMissDealSection extends StatefulWidget {
+  const _NeverMissDealSection({super.key});
+
+  @override
+  State<_NeverMissDealSection> createState() => _NeverMissDealSectionState();
+}
+
+class _NeverMissDealSectionState extends State<_NeverMissDealSection> {
+  final _emailController = TextEditingController();
+  bool _isSubmitting = false;
+
+  @override
+  void dispose() {
+    _emailController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _handleGetAlerts() async {
+    final email = _emailController.text.trim();
+    if (email.isEmpty || !email.contains('@')) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please enter a valid email address'),
+          backgroundColor: AppColors.errorRed,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
+    setState(() => _isSubmitting = true);
+
+    try {
+      final response = await http.post(
+        Uri.parse('${ApiService.baseUrl}/home/subscribe'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'email': email}),
+      );
+
+      final data = jsonDecode(response.body);
+      if (mounted) {
+        if (response.statusCode == 200 || response.statusCode == 201) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(data['message'] ?? 'Successfully subscribed to deal alerts!'),
+              backgroundColor: AppColors.successGreen,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+          _emailController.clear();
+        } else {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(data['message'] ?? 'Failed to subscribe.'),
+              backgroundColor: AppColors.errorRed,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Error subscribing. Please try again.'),
+            backgroundColor: AppColors.errorRed,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -397,6 +478,10 @@ class _NeverMissDealSection extends StatelessWidget {
         border: Border.all(color: AppColors.white.withOpacity(0.2)),
       ),
       child: TextField(
+        controller: _emailController,
+        keyboardType: TextInputType.emailAddress,
+        textInputAction: TextInputAction.done,
+        onSubmitted: (_) => _handleGetAlerts(),
         style: const TextStyle(color: AppColors.white),
         decoration: InputDecoration(
           hintText: 'Enter your email',
@@ -413,9 +498,21 @@ class _NeverMissDealSection extends StatelessWidget {
       width: fullWidth ? double.infinity : null,
       height: 56,
       child: ElevatedButton.icon(
-        onPressed: () {},
-        icon: const Icon(Icons.flash_on, size: 18),
-        label: const Text('Get Alerts', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+        onPressed: _isSubmitting ? null : _handleGetAlerts,
+        icon: _isSubmitting
+            ? const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: AppColors.primaryPink,
+                ),
+              )
+            : const Icon(Icons.flash_on, size: 18),
+        label: Text(
+          _isSubmitting ? 'Subscribing...' : 'Get Alerts',
+          style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+        ),
         style: ElevatedButton.styleFrom(
           backgroundColor: AppColors.white,
           foregroundColor: AppColors.primaryPink,

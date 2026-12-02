@@ -41,8 +41,12 @@
       "destination": "/api/sitemap"
     },
     {
-      "source": "/product/:id",
-      "destination": "/api/product-preview?id=:id"
+      "source": "/product/(.*)",
+      "destination": "/api/product-preview?slug=$1"
+    },
+    {
+      "source": "/blog/(.*)",
+      "destination": "/api/blog-preview?id=$1"
     },
     {
       "source": "/(.*)",

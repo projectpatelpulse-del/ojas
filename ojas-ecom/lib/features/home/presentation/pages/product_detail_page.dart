@@ -21,6 +21,7 @@ import 'package:sizer/sizer.dart';
 import 'package:ojas_user/core/routes/app_router.dart';
 
 import '../../../../core/services/api_service.dart';
+import '../../../../core/services/seo_helper.dart';
 
 class ProductDetailPage extends StatefulWidget {
   final ProductModel? product;
@@ -167,13 +168,65 @@ class _ProductDetailPageState extends State<ProductDetailPage> {
           orElse: () => p.variations.first,
         );
       }
-      final canonicalUrl = UrlHelper.productUrl(
+      final browserUrl = UrlHelper.productUrl(
         p, 
         refCode: widget.refCode, 
         variation: currentVar,
       );
-      UrlHelper.updateBrowserUrl(canonicalUrl, pushState: false);
+      UrlHelper.updateBrowserUrl(browserUrl, pushState: false);
+
+      // Clean SEO canonical URL (without referral/tracking parameters)
+      final cleanCanonicalPath = UrlHelper.productUrl(p, variation: currentVar);
+      SeoHelper.setCanonical(cleanCanonicalPath);
+      SeoHelper.setRobotsDirective(noIndex: false);
+      SeoHelper.setSemanticH1(p.name);
+
+      // Dynamic Product Schema & BreadcrumbList Schema for Rich Results
+      final bool inStock = (_currentStock > 0);
+      final productSchema = {
+        "@context": "https://schema.org",
+        "@type": "Product",
+        "name": p.name,
+        "image": p.imageUrl,
+        "description": p.shortDescription ?? p.fullDescription ?? p.seoDescription ?? '',
+        "sku": p.id,
+        "brand": {
+          "@type": "Brand",
+          "name": "OJAS INDIA"
+        },
+        "offers": {
+          "@type": "Offer",
+          "url": "${SeoHelper.domain}$cleanCanonicalPath",
+          "priceCurrency": "INR",
+          "price": _currentPrice,
+          "availability": inStock ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
+          "itemCondition": "https://schema.org/NewCondition"
+        }
+      };
+
+      final breadcrumbs = [
+        {"name": "Home", "url": "/"},
+        {"name": "Shop", "url": "/shop"},
+      ];
+      if (p.category != null && p.category!.isNotEmpty && p.category != 'All') {
+        breadcrumbs.add({"name": p.category!, "url": "/shop/${UrlHelper.slugify(p.category!)}"});
+      }
+      breadcrumbs.add({"name": p.name, "url": cleanCanonicalPath});
+
+      SeoHelper.setJsonLd({
+        "@context": "https://schema.org",
+        "@graph": [
+          productSchema,
+          SeoHelper.buildBreadcrumbs(breadcrumbs),
+        ]
+      });
     }
+  }
+
+  @override
+  void dispose() {
+    SeoHelper.clearDynamicJsonLd();
+    super.dispose();
   }
 
   Future<void> _fetchProductDetails() async {

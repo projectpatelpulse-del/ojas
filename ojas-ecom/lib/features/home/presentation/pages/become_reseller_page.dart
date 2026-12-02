@@ -16,6 +16,7 @@ import 'package:ojas_user/core/widgets/scrollable_terms_dialog.dart';
 
 import '../../../auth/domain/models/user_model.dart';
 import 'package:ojas_user/core/controllers/home_controller.dart';
+import 'package:ojas_user/core/routes/app_router.dart';
 
 class BecomeResellerPage extends StatefulWidget {
   const BecomeResellerPage({super.key});
@@ -233,7 +234,7 @@ class _BecomeResellerPageState extends State<BecomeResellerPage> {
               TextButton(
                 onPressed: () {
                   Navigator.pop(context);
-                  Navigator.pushReplacementNamed(context, '/');
+                  AppRouter.go(context, '/');
                 },
                 child: const Text('OK'),
               ),

@@ -17,6 +17,17 @@ router.get("/settings/favicon.png", getSettingsFaviconRedirect);
 router.get("/banners", getBanners);
 router.get("/blogs", getAllBlogs);
 router.get("/blogs/:id", getBlogById);
+router.get("/blogs/:id/preview", async (req, res) => {
+    try {
+        const { renderBlogHtml } = require("../utils/blogHtmlRenderer");
+        const html = await renderBlogHtml(req.params.id);
+        res.setHeader("Content-Type", "text/html; charset=utf-8");
+        return res.status(200).send(html);
+    } catch (err) {
+        console.error("Error generating blog preview HTML:", err.message);
+        return res.status(500).send("Error loading blog preview");
+    }
+});
 router.post("/blogs/:id/view", incrementView);
 router.post("/subscribe", subscribeNewsletter);
 
@@ -38,7 +49,7 @@ router.get("/sitemap.xml", async (req, res) => {
 
 router.get("/robots.txt", (req, res) => {
     const domain = process.env.FRONTEND_URL || "https://ojasindia.com";
-    const robots = `# Robots.txt for OJAS INDIA\nUser-agent: *\nAllow: /\nAllow: /features\nAllow: /deals\nAllow: /shop\nAllow: /about-us\nAllow: /blog\nAllow: /become-vendor\nAllow: /become-reseller\nAllow: /contact\nAllow: /terms\nAllow: /privacy\nAllow: /returns\nAllow: /product/\n\nDisallow: /admin\nDisallow: /admin/\nDisallow: /vendor\nDisallow: /vendor/\nDisallow: /api/\nDisallow: /cart\nDisallow: /cart/\nDisallow: /checkout\nDisallow: /checkout/\nDisallow: /login\nDisallow: /login/\nDisallow: /register\nDisallow: /register/\nDisallow: /welcome\nDisallow: /welcome/\nDisallow: /profile\nDisallow: /profile/\nDisallow: /orders\nDisallow: /orders/\nDisallow: /wishlist\nDisallow: /wishlist/\n\nSitemap: ${domain}/sitemap.xml\n`;
+    const robots = `# Robots.txt for OJAS INDIA\nUser-agent: *\nAllow: /\nAllow: /features\nAllow: /deals\nAllow: /shop\nAllow: /about-us\nAllow: /blog\nAllow: /become-vendor\nAllow: /become-reseller\nAllow: /contact\nAllow: /terms\nAllow: /privacy\nAllow: /returns\nAllow: /product/\n\nDisallow: /admin\nDisallow: /admin/\nDisallow: /vendor\nDisallow: /vendor/\nDisallow: /api/\nDisallow: /cart\nDisallow: /cart/\nDisallow: /checkout\nDisallow: /checkout/\nDisallow: /order-success\nDisallow: /order-success/\nDisallow: /track-order\nDisallow: /track-order/\nDisallow: /shared-collection/\nDisallow: /login\nDisallow: /login/\nDisallow: /register\nDisallow: /register/\nDisallow: /welcome\nDisallow: /welcome/\nDisallow: /profile\nDisallow: /profile/\nDisallow: /orders\nDisallow: /orders/\nDisallow: /wishlist\nDisallow: /wishlist/\n\nDisallow: /*?*ref=*\nDisallow: /*?*search=*\nDisallow: /*?*orderId=*\n\nSitemap: ${domain}/sitemap.xml\n`;
     res.setHeader("Content-Type", "text/plain; charset=utf-8");
     res.setHeader("Cache-Control", "public, max-age=86400");
     return res.status(200).send(robots);

@@ -222,6 +222,10 @@ class _WishlistItemCard extends StatelessWidget {
     final String? variationId = product['variationId']?.toString();
     final String? variationTitle = product['variationTitle']?.toString();
 
+    final dynamic rawStock = product['stock'] ?? (product['selectedVariation'] != null ? product['selectedVariation']['stock'] : null);
+    final int stock = rawStock != null ? (rawStock as num).toInt() : 1;
+    final bool isOutOfStock = stock <= 0;
+
     final imageList = product['images'];
     final String imageUrl = (imageList != null && imageList is List && imageList.isNotEmpty)
         ? imageList[0].toString()
@@ -289,6 +293,27 @@ class _WishlistItemCard extends StatelessWidget {
                     ),
                   ),
                 ),
+                if (isOutOfStock)
+                  Positioned(
+                    top: 12,
+                    left: 12,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: AppColors.errorRed.withOpacity(0.9),
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      child: Text(
+                        'OUT OF STOCK',
+                        style: GoogleFonts.inter(
+                          color: AppColors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 0.5,
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -360,57 +385,68 @@ class _WishlistItemCard extends StatelessWidget {
                   SizedBox(
                     width: double.infinity,
                     child: OutlinedButton(
-                      onPressed: () async {
-                        if (productId == null) return;
+                      onPressed: isOutOfStock
+                          ? () {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('This item is currently out of stock and cannot be added to cart.'),
+                                  backgroundColor: AppColors.errorRed,
+                                  behavior: SnackBarBehavior.floating,
+                                ),
+                              );
+                            }
+                          : () async {
+                              if (productId == null) return;
 
-                        debugPrint('[WishlistPage] "Move to Cart" clicked -> Product ID: $productId, Variation ID: $variationId ("$variationTitle")');
+                              debugPrint('[WishlistPage] "Move to Cart" clicked -> Product ID: $productId, Variation ID: $variationId ("$variationTitle")');
 
-                        // 1. Add to Cart with the exact variation!
-                        final success = await CartController.instance.addToCart(
-                          productId,
-                          variationId: variationId,
-                        );
+                              // 1. Add to Cart with the exact variation!
+                              final success = await CartController.instance.addToCart(
+                                productId,
+                                variationId: variationId,
+                              );
 
-                        if (success) {
-                          // 2. Remove from Wishlist with the exact variation!
-                          await WishlistController.instance.removeFromWishlist(
-                            productId,
-                            variationId: variationId,
-                          );
+                              if (success) {
+                                // 2. Remove from Wishlist with the exact variation!
+                                await WishlistController.instance.removeFromWishlist(
+                                  productId,
+                                  variationId: variationId,
+                                );
 
-                          if (context.mounted) {
-                            final label = variationTitle != null && variationTitle.isNotEmpty
-                                ? '${product['name'] ?? 'Item'} ($variationTitle)'
-                                : '${product['name'] ?? 'Item'}';
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text('$label moved to cart!'),
-                                backgroundColor: AppColors.successGreen,
-                                behavior: SnackBarBehavior.floating,
-                              ),
-                            );
-                          }
-                        } else {
-                          if (context.mounted) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text('Failed to add to cart. Please check your connection.'),
-                                backgroundColor: AppColors.errorRed,
-                                behavior: SnackBarBehavior.floating,
-                              ),
-                            );
-                          }
-                        }
-                      },
+                                if (context.mounted) {
+                                  final label = variationTitle != null && variationTitle.isNotEmpty
+                                      ? '${product['name'] ?? 'Item'} ($variationTitle)'
+                                      : '${product['name'] ?? 'Item'}';
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text('$label moved to cart!'),
+                                      backgroundColor: AppColors.successGreen,
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
+                                }
+                              } else {
+                                if (context.mounted) {
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(
+                                      content: Text('Failed to add to cart. Item might be out of stock.'),
+                                      backgroundColor: AppColors.errorRed,
+                                      behavior: SnackBarBehavior.floating,
+                                    ),
+                                  );
+                                }
+                              }
+                            },
                       style: OutlinedButton.styleFrom(
-                        side: const BorderSide(color: AppColors.primaryPink),
+                        side: BorderSide(color: isOutOfStock ? AppColors.grey400 : AppColors.primaryPink),
+                        backgroundColor: isOutOfStock ? AppColors.grey100 : null,
                         padding: const EdgeInsets.symmetric(vertical: 10),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                       ),
                       child: Text(
-                        'Move to Cart',
+                        isOutOfStock ? 'Out of Stock' : 'Move to Cart',
                         style: GoogleFonts.inter(
-                          color: AppColors.primaryPink,
+                          color: isOutOfStock ? AppColors.grey500 : AppColors.primaryPink,
                           fontWeight: FontWeight.bold,
                         ),
                       ),

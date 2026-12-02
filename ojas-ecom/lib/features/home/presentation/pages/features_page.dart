@@ -12,12 +12,17 @@ import 'package:ojas_user/features/cart/application/cart_controller.dart';
 import 'package:ojas_user/core/services/session_service.dart';
 import 'package:ojas_user/features/home/presentation/widgets/cart_drawer.dart';
 import 'package:ojas_user/core/routes/app_router.dart';
+import '../../../../core/services/seo_helper.dart';
 
 class FeaturesPage extends StatelessWidget {
   const FeaturesPage({super.key});
 
   @override
   Widget build(BuildContext context) {
+    SeoHelper.setCanonical('/features');
+    SeoHelper.setRobotsDirective(noIndex: false);
+    SeoHelper.setSemanticH1('Featured Collections & Premium Pooja Essentials - OJAS INDIA');
+
     final bool isMobile = Responsive.isMobile(context);
     final bool isTablet = Responsive.isTablet(context);
 

@@ -7,6 +7,7 @@ import 'package:ojas_user/core/routes/app_router.dart';
 import 'package:ojas_user/core/utils/responsive.dart';
 import 'package:ojas_user/core/widgets/centered_content.dart';
 import 'package:ojas_user/core/widgets/ojas_layout.dart';
+import '../../../../core/services/seo_helper.dart';
 
 class OrderSuccessPage extends StatefulWidget {
   final String? orderId;
@@ -32,6 +33,32 @@ class OrderSuccessPage extends StatefulWidget {
 
 class _OrderSuccessPageState extends State<OrderSuccessPage> {
   bool _copied = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // 1. Technical SEO: Ensure order success pages are never indexed by search engines
+    SeoHelper.setRobotsDirective(noIndex: true);
+    SeoHelper.setCanonical('/order-success');
+
+    // 2. GTM / GA4 Purchase Conversion Tracking with session deduplication guard
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final String finalOrderId = (widget.orderId != null && widget.orderId!.isNotEmpty)
+          ? widget.orderId!
+          : 'OJAS-${DateTime.now().millisecondsSinceEpoch.toString().substring(5)}';
+      
+      double parsedAmount = 0.0;
+      if (widget.amount != null) {
+        parsedAmount = double.tryParse(widget.amount!.replaceAll(RegExp(r'[^0-9.]'), '')) ?? 0.0;
+      }
+
+      SeoHelper.trackPurchase(
+        orderId: finalOrderId,
+        orderValue: parsedAmount,
+        currency: 'INR',
+      );
+    });
+  }
 
   void _copyOrderId(String id) {
     Clipboard.setData(ClipboardData(text: id));
