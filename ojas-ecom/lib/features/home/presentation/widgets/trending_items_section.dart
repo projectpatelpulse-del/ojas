@@ -136,15 +136,23 @@ class _TrendingItemsSectionState extends State<TrendingItemsSection> {
                         style: TextStyle(color: AppColors.white, fontWeight: FontWeight.bold, fontSize: 13, letterSpacing: 0.5),
                       ),
                     ),
-                    const Spacer(),
-                    CategoryFilter(
-                      categories: categories,
-                      selectedCategory: _selectedCategory,
-                      onCategoryChanged: (cat) {
-                        setState(() {
-                          _selectedCategory = cat;
-                        });
-                      },
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Align(
+                        alignment: Alignment.centerRight,
+                        child: SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: CategoryFilter(
+                            categories: categories,
+                            selectedCategory: _selectedCategory,
+                            onCategoryChanged: (cat) {
+                              setState(() {
+                                _selectedCategory = cat;
+                              });
+                            },
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ),
